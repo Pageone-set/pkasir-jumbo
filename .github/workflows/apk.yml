@@ -1,0 +1,73 @@
+name: Buat APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci
+      - name: Periksa kode
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+
+      - name: Siapkan project Android
+        env:
+          CI: 1
+          EXPO_NO_TELEMETRY: 1
+        run: |
+          # Nomor versi harus selalu naik supaya APK baru bisa menimpa yang lama.
+          jq --argjson n "$GITHUB_RUN_NUMBER" '.expo.android.versionCode = $n' app.json > app.tmp && mv app.tmp app.json
+          npx expo prebuild --platform android --no-install
+
+      - name: Bangun APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+
+      - name: Tanda tangani dan periksa APK
+        env:
+          KUNCI_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KUNCI_SANDI: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$KUNCI_BASE64" && test -n "$KUNCI_SANDI" || { echo "::error::Secret tanda tangan APK belum diisi"; exit 1; }
+          ALAT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          KUNCI="$RUNNER_TEMP/kunci.p12"
+          trap 'rm -f "$KUNCI"' EXIT
+          echo "$KUNCI_BASE64" | base64 -d > "$KUNCI"
+          HASIL="PKasirJumbo-$(jq -r .expo.version app.json)-$GITHUB_RUN_NUMBER.apk"
+          "$ALAT/apksigner" sign --ks "$KUNCI" --ks-type PKCS12 --ks-pass env:KUNCI_SANDI --out "$HASIL" android/app/build/outputs/apk/release/app-release.apk
+          "$ALAT/apksigner" verify --print-certs "$HASIL"
+          "$ALAT/zipalign" -c -P 16 4 "$HASIL"
+          "$ALAT/aapt2" dump badging "$HASIL" | grep -E "^(package|minSdk|sdkVersion|targetSdk|application-label:|uses-permission|native-code)"
+          ls -lh "$HASIL"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PKasirJumbo-APK
+          path: PKasirJumbo-*.apk
+          if-no-files-found: error
+          retention-days: 30
