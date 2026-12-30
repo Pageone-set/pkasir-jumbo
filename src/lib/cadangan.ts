@@ -12,11 +12,14 @@ export interface Cadangan {
 
 // Urutan mengikuti relasi: induk dulu. Penghapusan memakai urutan terbalik.
 const TABEL = ['produk', 'shift', 'penjualan', 'penjualan_item', 'pengeluaran', 'hari', 'pengaturan'];
+// Milik HP ini, bukan milik data toko: tidak ikut berpindah saat memulihkan backup.
+const LOKAL = ['drive', 'driveTerakhir', 'driveTunda', 'perangkat'];
 const versiDb = async (db: Db) => (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []))?.user_version ?? 0;
 
 export async function kumpulkan(db: Db, dibuat: number): Promise<Omit<Cadangan, 'foto'>> {
   const tabel: Cadangan['tabel'] = {};
   for (const t of TABEL) tabel[t] = await db.getAllAsync<Baris>(`SELECT * FROM ${t}`, []);
+  tabel.pengaturan = tabel.pengaturan.filter((p) => !LOKAL.includes(String(p.kunci)));
   return { aplikasi: 'pkasir-jumbo', versi: await versiDb(db), dibuat, tabel };
 }
 
@@ -39,11 +42,12 @@ export function baca(teks: string): Cadangan {
 export async function pulihkan(db: Db, c: Cadangan) {
   if (c.versi > (await versiDb(db))) throw new CadanganSalah('Backup ini dari aplikasi yang lebih baru. Perbarui aplikasi dulu.');
   await db.withTransactionAsync(async () => {
-    for (const t of [...TABEL].reverse()) await db.runAsync(`DELETE FROM ${t}`, []);
+    for (const t of [...TABEL].reverse()) await db.runAsync(`DELETE FROM ${t}${t === 'pengaturan' ? ` WHERE kunci NOT IN (${LOKAL.map(() => '?').join(', ')})` : ''}`, t === 'pengaturan' ? LOKAL : []);
     for (const t of TABEL) {
       // Hanya kolom yang dikenal database; nama kolom dari file tidak dipercaya.
       const kolom = (await db.getAllAsync<{ name: string }>(`PRAGMA table_info(${t})`, [])).map((k) => k.name);
       for (const baris of c.tabel[t] ?? []) {
+        if (t === 'pengaturan' && LOKAL.includes(String(baris.kunci))) continue;
         const ada = kolom.filter((k) => Object.hasOwn(baris, k));
         await db.runAsync(`INSERT INTO ${t} (${ada.join(', ')}) VALUES (${ada.map(() => '?').join(', ')})`, ada.map((k) => baris[k]));
       }

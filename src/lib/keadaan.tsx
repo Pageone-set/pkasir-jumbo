@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { AppState } from 'react-native';
 import { bacaProduk, bacaToko, type Db, type Toko } from './data';
 import type { Keranjang, Produk } from './hitung';
+import { cadangkanKeDrive } from './otomatis';
 
 interface Kasir {
   db: Db;
@@ -14,6 +15,7 @@ interface Kasir {
   ubahJumlah: (id: number, selisih: number) => void;
   versi: number;
   segarkan: () => Promise<void>;
+  cadangkan: (paksa: boolean) => Promise<void>;
 }
 const Konteks = createContext<Kasir | null>(null);
 export function useKasir() {
@@ -31,19 +33,23 @@ export function Penyedia({ children }: { children: ReactNode }) {
     const [toko, produk] = [await bacaToko(db), await bacaProduk(db)];
     aturIsi((lama) => ({ toko, produk, versi: (lama?.versi ?? 0) + 1 }));
   }, [db]);
+  const cadangkan = useCallback(async (paksa: boolean) => {
+    if (await cadangkanKeDrive(db, paksa)) await segarkan();
+  }, [db, segarkan]);
   const ubahJumlah = useCallback((id: number, selisih: number) => {
     aturKeranjang(({ [id]: n = 0, ...lain }) => (n + selisih > 0 ? { ...lain, [id]: n + selisih } : lain));
   }, []);
 
   useEffect(() => {
-    void segarkan();
+    const buka = () => { void segarkan().then(() => cadangkan(false)); };
+    buka();
     // Aplikasi bisa dibuka lagi di hari berikutnya: hitung ulang "hari ini".
-    const l = AppState.addEventListener('change', (s) => { if (s === 'active') void segarkan(); });
+    const l = AppState.addEventListener('change', (s) => { if (s === 'active') buka(); });
     return () => l.remove();
-  }, [segarkan]);
+  }, [segarkan, cadangkan]);
 
   if (!isi) return null;
-  return <Konteks.Provider value={{ db, ...isi, keranjang, aturKeranjang, ubahJumlah, segarkan }}>{children}</Konteks.Provider>;
+  return <Konteks.Provider value={{ db, ...isi, keranjang, aturKeranjang, ubahJumlah, segarkan, cadangkan }}>{children}</Konteks.Provider>;
 }
 
 // Membaca ulang saat layar dibuka dan setiap kali data berubah. `baca` harus stabil (useCallback).

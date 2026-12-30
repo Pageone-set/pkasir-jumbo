@@ -3,7 +3,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { Check, ChevronLeft, Search, TriangleAlert, X } from './ikon';
 import type { ReactNode } from 'react';
 import {
-  Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Image, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -102,6 +102,7 @@ export const Tautan = ({ teks, warna = W.aksi, onPress }: { teks: string; warna?
     <T tebal={700} warna={warna} tengah style={s.garisBawah}>{teks}</T>
   </Pressable>
 );
+export const KebijakanPrivasi = () => <Tautan teks="Kebijakan privasi" onPress={() => { void Linking.openURL('https://pageone-set.github.io/pageice/privasi/'); }} />;
 export const Pil = ({ teks, pilih, tipis, onPress }: { teks: string; pilih?: boolean; tipis?: boolean; onPress: () => void }) => (
   <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: Boolean(pilih) }}
     style={[s.pil, pilih && s.pilPilih, tipis && s.pilTipis]}>

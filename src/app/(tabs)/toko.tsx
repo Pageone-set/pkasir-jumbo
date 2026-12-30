@@ -1,13 +1,16 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Image, Switch, View } from 'react-native';
-import { shiftBuka, simpanToko, type Db } from '../../lib/data';
+import { shiftBuka, simpanToko, type Db, type Toko } from '../../lib/data';
 import { uriFoto } from '../../lib/foto';
 import { jam, tanggal } from '../../lib/hitung';
 import { useBaca, useKasir } from '../../lib/keadaan';
 import { ChevronRight, CloudUpload, QrCode, Store } from '../../ikon';
-import { Baris, Daftar, J, Ket, Layar, Pesan, s, W } from '../../ui';
+import { Baris, Daftar, KebijakanPrivasi, Ket, Layar, Pesan, s, W } from '../../ui';
 
+const ketBackup = (t: Toko) => t.driveTunda ? 'Belum terkirim ke Google Drive'
+  : t.drive ? 'Otomatis ke Google Drive'
+  : t.backup ? `Terakhir ${tanggal(Number(t.backup))} ${jam(Number(t.backup))}` : 'Belum pernah';
 const bacaShift = async (d: Db) => ({ shift: await shiftBuka(d) });
 
 export default function TokoSaya() {
@@ -26,11 +29,12 @@ export default function TokoSaya() {
       <Daftar><Baris atas judul={toko.nama} ket="Ubah nama, logo, dan isi nota" kanan={panah} onPress={() => router.push('/profil')}
         kiri={<View style={s.gambarKecil}>{toko.logo ? <Image source={{ uri: uriFoto(toko.logo) }} style={s.foto} /> : <Store color={W.teksKedua} />}</View>} /></Daftar>
       <Daftar><Baris atas kiri={<QrCode color={W.teksKedua} />} judul="Gambar QRIS" ket={toko.qris ? 'Sudah ada' : 'Belum ada'} kanan={panah} onPress={() => router.push('/qris')} />
-        <Baris kiri={<CloudUpload color={W.teksKedua} />} judul="Backup" ket={toko.backup ? `Terakhir ${tanggal(Number(toko.backup))} ${jam(Number(toko.backup))}` : 'Belum pernah'} kanan={panah} onPress={() => router.push('/backup')} />
+        <Baris kiri={<CloudUpload color={W.teksKedua} />} judul="Backup" ket={ketBackup(toko)} kanan={panah} onPress={() => router.push('/backup')} />
         <Baris judul="Pakai shift" ket="Untuk toko yang dijaga bergantian" kanan={<Switch value={toko.shift === '1'} onValueChange={ubahShift} accessibilityLabel="Pakai shift" trackColor={{ true: W.aksi, false: W.garisInput }} thumbColor={W.permukaan} />} /></Daftar>
       {tolak && buka && <Pesan>{`Tutup dulu shift ${buka.nama} di menu Laporan.`}</Pesan>}
       <Ket>Data tersimpan di HP ini. Buat backup secara rutin, karena menghapus aplikasi juga menghapus semua catatan. Printer nota menyusul.</Ket>
-      <Ket tengah style={{ marginTop: J[4] }}>PageIce, dibuat oleh PageDev</Ket>
+      <KebijakanPrivasi />
+      <Ket tengah>PageIce, dibuat oleh PageDev</Ket>
     </Layar>
   );
 }

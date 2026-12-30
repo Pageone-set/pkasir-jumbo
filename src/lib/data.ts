@@ -14,9 +14,16 @@ export interface Db {
   withTransactionAsync(tugas: () => Promise<void>): Promise<void>;
 }
 
-// `shift`: '1' bila dipakai. `backup`: waktu backup terakhir dibuat (milidetik).
-export interface Toko { nama: string; alamat: string; pesan: string; logo: string; qris: string; shift: string; backup: string }
-export const TOKO_AWAL: Toko = { nama: '', alamat: '', pesan: 'Terima kasih!', logo: '', qris: '', shift: '', backup: '' };
+export interface Toko {
+  nama: string; alamat: string; pesan: string; logo: string; qris: string;
+  shift: string; // '1' bila dipakai
+  backup: string; // waktu backup file terakhir dibuat (milidetik)
+  drive: string; // email akun Google yang tersambung
+  driveTerakhir: string; // waktu unggahan terakhir yang berhasil
+  driveTunda: string; // '1' bila ada backup yang belum terkirim
+  perangkat: string; // pembeda bila satu akun dipakai di beberapa HP
+}
+export const TOKO_AWAL: Toko = { nama: '', alamat: '', pesan: 'Terima kasih!', logo: '', qris: '', shift: '', backup: '', drive: '', driveTerakhir: '', driveTunda: '', perangkat: '' };
 
 export interface Shift {
   id: number; nama: string; mulai: number; selesai: number | null; modal: number; selisih: number | null;
@@ -146,6 +153,15 @@ export async function daftarPenjualan(db: Db, sejak: number, batas = 200): Promi
   const per = new Map<number, Item[]>();
   for (const i of item) per.set(i.penjualanId, [...(per.get(i.penjualanId) ?? []), i]);
   return jual.map((j) => ({ ...j, item: per.get(j.id) ?? [] }));
+}
+
+// Perlu bila ada yang tertunda, atau ada catatan baru yang belum tercadangkan hari ini.
+export async function perluCadangan(db: Db, toko: Toko, kini: number) {
+  if (!toko.drive) return false;
+  if (toko.driveTunda) return true;
+  const terakhir = Number(toko.driveTerakhir);
+  if (terakhir && kunciHari(terakhir) === kunciHari(kini)) return false;
+  return Boolean(await db.getFirstAsync('SELECT 1 FROM penjualan WHERE waktu > ? UNION ALL SELECT 1 FROM pengeluaran WHERE waktu > ? LIMIT 1', [terakhir, terakhir]));
 }
 
 /* ---------- Pengeluaran dan harian ---------- */

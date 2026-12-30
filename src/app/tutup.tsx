@@ -10,7 +10,7 @@ const cekUang = (d: number) => d === 0 ? 'Cocok dengan catatan' : d < 0 ? `Kuran
 const cekCup = (d: number) => d === 0 ? 'Cocok dengan catatan' : d < 0 ? `Kurang ${ribu(-d)} cup, mungkin rusak atau belum dicatat` : `Lebih ${ribu(d)} cup, mungkin ada salah catat`;
 
 export default function Tutup() {
-  const { db, toko, segarkan } = useKasir();
+  const { db, toko, segarkan, cadangkan } = useKasir();
   const pakaiShift = toko.shift === '1';
   const isi = useBaca(useCallback(async (d: Db) => ({ r: await ringkas(d, 1, Date.now()), shift: pakaiShift ? await shiftBuka(d) : null }), [pakaiShift]));
   const [modalBaru, aturModal] = useState<string | null>(null), [uang, aturUang] = useState(''), [cup, aturCup] = useState(''), [salah, aturSalah] = useState('');
@@ -34,6 +34,7 @@ export default function Tutup() {
       await simpanTutup(db, kini, dUang, dCup);
     }
     await segarkan();
+    void cadangkan(true); // Berjalan di belakang; bila gagal dicoba lagi saat aplikasi dibuka.
     router.back();
   };
   return (

@@ -11,7 +11,7 @@ Kasir Android gratis dan offline untuk penjual es teh jumbo. Dibuat oleh PageDev
 | `src/app` | Layar (Expo Router) |
 | `src/lib/data.ts` | Database SQLite dan migrasi |
 | `src/lib/hitung.ts`, `nota.ts`, `pdf.ts` | Hitungan, teks nota, dan PDF |
-| `src/lib/cadangan.ts` | Backup dan pemulihan |
+| `src/lib/cadangan.ts`, `drive.ts`, `google.ts`, `otomatis.ts` | Backup, Google Drive, dan pemulihan |
 | `src/ui.tsx`, `src/tokens.json` | Komponen dan token design system |
 
-Belum ada: printer Bluetooth dan unggah otomatis ke Google Drive.
+Belum ada: printer Bluetooth.

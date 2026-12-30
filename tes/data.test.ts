@@ -145,12 +145,14 @@ test('rekap per hari', async () => {
 
 test('backup lalu pulihkan di HP lain menghasilkan data yang sama', async () => {
   const { db, produk } = await siap();
-  await D.simpanToko(db, { nama: "Es Teh 'Esemmu'" }); await D.bukaShift(db, 'Sri', 50000, KINI);
+  await D.simpanToko(db, { nama: "Es Teh 'Esemmu'", drive: 'lama@contoh.id', perangkat: 'hp-lama' }); await D.bukaShift(db, 'Sri', 50000, KINI);
   await D.catatPenjualan(db, produk, { 1: 2 }, 'tunai', 10000, KINI); await D.catatPengeluaran(db, 'Es', 1000, KINI); await D.simpanCup(db, KINI, 90);
   const file = JSON.stringify({ ...(await kumpulkan(db, KINI)), foto: { '123.jpg': 'AAAA' } });
-  const lain = (await siap()).db; await D.simpanToko(lain, { nama: 'Lama' });
+  const lain = (await siap()).db; await D.simpanToko(lain, { nama: 'Lama', drive: 'baru@contoh.id', perangkat: 'hp-baru' });
   await pulihkan(lain, baca(file));
-  assert.deepEqual((await kumpulkan(lain, KINI)).tabel, (await kumpulkan(db, KINI)).tabel);
+  const tanpaAturan = async (d: D.Db) => ({ ...(await kumpulkan(d, KINI)).tabel, pengaturan: null });
+  assert.deepEqual(await tanpaAturan(lain), await tanpaAturan(db));
+  const hasil = await D.bacaToko(lain); assert.deepEqual([hasil.drive, hasil.perangkat], ['baru@contoh.id', 'hp-baru']);
   assert.equal((await D.bacaToko(lain)).nama, "Es Teh 'Esemmu'");
   assert.equal(await D.catatPenjualan(lain, produk, { 1: 1 }, 'tunai', 3000, KINI), 2);
 });
@@ -175,4 +177,15 @@ test('PDF memuat angka yang benar dan aman dari kode HTML', async () => {
   const n = htmlNota(toko, '', (await D.bacaPenjualan(db, id))!); assert.match(n, /Kembali<\/td><td>Rp4\.000/);
   for (const x of [h, n]) assert.doesNotMatch(x, /<script|<i>Sri|<b>Toko/);
   assert.ok(teksLaporan(toko, await D.ringkas(db, 1, KINI), 1, KINI, shift).split('\n').every((b) => b.length <= 32));
+});
+
+test('backup otomatis hanya bila tersambung dan ada yang baru', async () => {
+  const { db, produk } = await siap(), cek = async (kini = KINI) => D.perluCadangan(db, await D.bacaToko(db), kini);
+  await D.catatPenjualan(db, produk, { 1: 1 }, 'tunai', 3000, KINI);
+  assert.equal(await cek(), false);
+  await D.simpanToko(db, { drive: 'a@contoh.id' }); assert.equal(await cek(), true);
+  await D.simpanToko(db, { driveTerakhir: String(KINI + 1) }); assert.equal(await cek(KINI + 2), false);
+  assert.equal(await cek(KINI + HARI), false);
+  await D.catatPenjualan(db, produk, { 1: 1 }, 'tunai', 3000, KINI + 5); assert.equal(await cek(KINI + 6), false); assert.equal(await cek(KINI + HARI), true);
+  await D.simpanToko(db, { driveTunda: '1' }); assert.equal(await cek(KINI + 6), true);
 });
