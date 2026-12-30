@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
-import { Check, ChevronLeft, TriangleAlert } from './ikon';
+import { Check, ChevronLeft, Search, TriangleAlert, X } from './ikon';
 import type { ReactNode } from 'react';
 import {
   Image, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -32,8 +32,8 @@ export function T({ gaya = 'isi', tebal, warna = W.teks, tengah, style, ...p }: 
 export const Ket = (p: TextProps & { tengah?: boolean }) => <T gaya="kecil" warna={W.teksKedua} {...p} />;
 
 /* ---------- Kerangka layar ---------- */
-export function Layar({ judul, kembali, kanan, bawah, tab, hijau, children }: {
-  judul?: string; kembali?: boolean; kanan?: ReactNode; bawah?: ReactNode; tab?: boolean; hijau?: boolean; children: ReactNode;
+export function Layar({ judul, kembali, kanan, atas, bawah, tab, hijau, children }: {
+  judul?: string; kembali?: boolean; kanan?: ReactNode; atas?: ReactNode; bawah?: ReactNode; tab?: boolean; hijau?: boolean; children: ReactNode;
 }) {
   const tepi = useSafeAreaInsets();
   return (
@@ -49,6 +49,7 @@ export function Layar({ judul, kembali, kanan, bawah, tab, hijau, children }: {
           {kanan}
         </View>
       )}
+      {atas ? <View style={s.atas}>{atas}</View> : null}
       <ScrollView style={s.penuh} contentContainerStyle={s.isi} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       {bawah ? <View style={[s.bawah, hijau && s.bawahHijau, { paddingBottom: J[3] + (tab ? 0 : tepi.bottom) }]}>{bawah}</View> : !tab && <View style={{ height: tepi.bottom }} />}
     </KeyboardAvoidingView>
@@ -123,6 +124,14 @@ export function Isian({ label, nilai, ubah, contoh, ket, salah, uang, maks = 40,
     </View>
   );
 }
+export const Cari = ({ nilai, ubah, label }: { nilai: string; ubah: (v: string) => void; label: string }) => (
+  <View style={s.cari}>
+    <Search color={W.teksKedua} size={22} />
+    <TextInput value={nilai} onChangeText={ubah} placeholder={label} placeholderTextColor={W.teksKedua} accessibilityLabel={label}
+      returnKeyType="search" autoCorrect={false} maxLength={28} maxFontSizeMultiplier={1.3} style={s.cariIsi} />
+    {nilai ? <Pressable onPress={() => ubah('')} accessibilityRole="button" accessibilityLabel="Hapus pencarian" style={s.cariHapus}><X color={W.teks} size={22} /></Pressable> : null}
+  </View>
+);
 export const Pesan = ({ baik, children }: { baik?: boolean; children: string }) => {
   const warna = baik ? W.aksi : W.bahaya, Ikon = baik ? Check : TriangleAlert;
   return (
@@ -186,6 +195,10 @@ export const s = StyleSheet.create({
   pilPilih: { backgroundColor: W.teks, borderColor: W.teks }, pilTipis: { backgroundColor: W.bahayaLatar, borderColor: W.bahayaLatar },
   isian: { gap: 6 },
   kotak: { ...huruf('subjudul'), lineHeight: undefined, minHeight: 56, paddingHorizontal: 14, color: W.teks, backgroundColor: W.permukaan, borderWidth: 2, borderColor: W.garisInput, borderRadius: R.s },
+  atas: { paddingHorizontal: J[4], paddingTop: J[2] },
+  cari: { height: 52, flexDirection: 'row', alignItems: 'center', gap: J[2], paddingLeft: 14, borderRadius: R.s, borderWidth: 2, borderColor: W.garisInput, backgroundColor: W.permukaan },
+  cariIsi: { ...huruf('isi', 600), lineHeight: undefined, flex: 1, minWidth: 0, alignSelf: 'stretch', paddingVertical: 0, paddingRight: J[2], color: W.teks },
+  cariHapus: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   kotakSalah: { borderColor: W.bahaya },
   pesan: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: J[3], paddingHorizontal: 14, borderRadius: R.s },
   daftar: { backgroundColor: W.permukaan, borderRadius: R.m, overflow: 'hidden' },

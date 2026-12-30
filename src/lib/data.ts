@@ -4,7 +4,7 @@ import {
   type Cara, type Item, type Keranjang, type Penjualan, type Produk,
 } from './hitung.ts';
 
-type Nilai = string | number | null;
+export type Nilai = string | number | null;
 // Bagian expo-sqlite yang dipakai; di pengujian diganti node:sqlite.
 export interface Db {
   execAsync(sql: string): Promise<void>;
@@ -14,13 +14,19 @@ export interface Db {
   withTransactionAsync(tugas: () => Promise<void>): Promise<void>;
 }
 
-export interface Toko { nama: string; alamat: string; pesan: string; logo: string; qris: string }
-export const TOKO_AWAL: Toko = { nama: '', alamat: '', pesan: 'Terima kasih!', logo: '', qris: '' };
+// `shift`: '1' bila dipakai. `backup`: waktu backup terakhir dibuat (milidetik).
+export interface Toko { nama: string; alamat: string; pesan: string; logo: string; qris: string; shift: string; backup: string }
+export const TOKO_AWAL: Toko = { nama: '', alamat: '', pesan: 'Terima kasih!', logo: '', qris: '', shift: '', backup: '' };
+
+export interface Shift {
+  id: number; nama: string; mulai: number; selesai: number | null; modal: number; selisih: number | null;
+  total: number; tunai: number; gelas: number; biaya: number; laci: number;
+}
 
 export interface Pengeluaran { id: number; waktu: number; ket: string; jumlah: number }
 export interface Ringkas {
   ada: boolean; total: number; qris: number; tunai: number; gelas: number; biaya: number; untung: number;
-  laci: number; cup: number | null; sisa: number | null; selisihUang: number | null; selisihCup: number | null;
+  modalAwal: number; laci: number; cup: number | null; sisa: number | null; selisihUang: number | null; selisihCup: number | null;
   per: { nama: string; n: number }[];
 }
 
@@ -53,6 +59,16 @@ const MIGRASI = [
     for (const [i, [nama, harga, modal]] of PRODUK_AWAL.entries())
       await db.runAsync('INSERT INTO produk (nama, harga, modal, warna) VALUES (?, ?, ?, ?)', [nama, harga, modal, WARNA[i]]);
   },
+  (db: Db) => db.execAsync(`
+      ALTER TABLE hari ADD COLUMN modal_awal INTEGER NOT NULL DEFAULT 0;
+      CREATE TABLE shift (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, nama TEXT NOT NULL, mulai INTEGER NOT NULL, selesai INTEGER,
+        modal INTEGER NOT NULL DEFAULT 0, selisih INTEGER);
+      CREATE UNIQUE INDEX satu_shift_buka ON shift (selesai IS NULL) WHERE selesai IS NULL;
+      ALTER TABLE penjualan ADD COLUMN shift_id INTEGER REFERENCES shift (id);
+      ALTER TABLE pengeluaran ADD COLUMN shift_id INTEGER REFERENCES shift (id);
+      CREATE INDEX penjualan_shift ON penjualan (shift_id);
+      CREATE INDEX pengeluaran_shift ON pengeluaran (shift_id);`),
 ];
 
 export async function siapkan(db: Db) {
@@ -88,6 +104,21 @@ export async function simpanProduk(db: Db, id: number | null, p: Pick<Produk, 'n
 }
 export const hapusProduk = (db: Db, id: number) => db.runAsync("UPDATE produk SET dihapus = 1, foto = '' WHERE id = ?", [id]);
 
+/* ---------- Shift ---------- */
+const SHIFT_BUKA = '(SELECT id FROM shift WHERE selesai IS NULL)';
+const SHIFT = `SELECT s.*, s.modal + s.tunai - s.biaya laci FROM (SELECT s.*,
+  (SELECT COALESCE(SUM(total), 0) FROM penjualan WHERE shift_id = s.id AND batal = 0) total,
+  (SELECT COALESCE(SUM(total), 0) FROM penjualan WHERE shift_id = s.id AND batal = 0 AND cara = 'tunai') tunai,
+  (SELECT COALESCE(SUM(i.jumlah), 0) FROM penjualan_item i JOIN penjualan p ON p.id = i.penjualan_id WHERE p.shift_id = s.id AND p.batal = 0) gelas,
+  (SELECT COALESCE(SUM(jumlah), 0) FROM pengeluaran WHERE shift_id = s.id) biaya FROM shift s) s`;
+export const shiftBuka = (db: Db) => db.getFirstAsync<Shift>(`${SHIFT} WHERE s.selesai IS NULL`, []);
+export const daftarShift = (db: Db, sejak: number) =>
+  db.getAllAsync<Shift>(`${SHIFT} WHERE s.selesai IS NULL OR s.selesai >= ? ORDER BY s.mulai DESC`, [sejak]);
+export const bukaShift = (db: Db, nama: string, modal: number, waktu: number) =>
+  db.runAsync('INSERT INTO shift (nama, mulai, modal) VALUES (?, ?, ?)', [nama, waktu, modal]);
+export const tutupShift = (db: Db, id: number, selisih: number, waktu: number) =>
+  db.runAsync('UPDATE shift SET selesai = ?, selisih = ? WHERE id = ? AND selesai IS NULL', [waktu, selisih, id]);
+
 /* ---------- Penjualan ---------- */
 export async function catatPenjualan(db: Db, produk: Produk[], keranjang: Keranjang, cara: Cara, uang: number, waktu: number) {
   const item = isiKeranjang(produk, keranjang);
@@ -95,7 +126,7 @@ export async function catatPenjualan(db: Db, produk: Produk[], keranjang: Keranj
   const total = totalItem(item);
   let id = 0;
   await db.withTransactionAsync(async () => {
-    id = (await db.runAsync('INSERT INTO penjualan (waktu, total, cara, uang) VALUES (?, ?, ?, ?)', [waktu, total, cara, uang])).lastInsertRowId;
+    id = (await db.runAsync('INSERT INTO penjualan (waktu, total, cara, uang, shift_id) VALUES (?, ?, ?, ?, ' + SHIFT_BUKA + ')', [waktu, total, cara, uang])).lastInsertRowId;
     for (const i of item)
       await db.runAsync('INSERT INTO penjualan_item (penjualan_id, produk_id, nama, harga, modal, jumlah) VALUES (?, ?, ?, ?, ?, ?)', [id, i.produkId, i.nama, i.harga, i.modal, i.jumlah]);
   });
@@ -119,12 +150,16 @@ export async function daftarPenjualan(db: Db, sejak: number, batas = 200): Promi
 
 /* ---------- Pengeluaran dan harian ---------- */
 export const catatPengeluaran = (db: Db, ket: string, jumlah: number, waktu: number) =>
-  db.runAsync('INSERT INTO pengeluaran (waktu, ket, jumlah) VALUES (?, ?, ?)', [waktu, ket, jumlah]);
+  db.runAsync(`INSERT INTO pengeluaran (waktu, ket, jumlah, shift_id) VALUES (?, ?, ?, ${SHIFT_BUKA})`, [waktu, ket, jumlah]);
 export const hapusPengeluaran = (db: Db, id: number) => db.runAsync('DELETE FROM pengeluaran WHERE id = ?', [id]);
 export const daftarPengeluaran = (db: Db, sejak: number) =>
   db.getAllAsync<Pengeluaran>('SELECT * FROM pengeluaran WHERE waktu >= ? ORDER BY waktu DESC LIMIT 200', [sejak]);
 export const simpanCup = (db: Db, waktu: number, cup: number | null) =>
   db.runAsync('INSERT INTO hari (tanggal, cup) VALUES (?, ?) ON CONFLICT (tanggal) DO UPDATE SET cup = excluded.cup', [kunciHari(waktu), cup]);
+export const simpanModalAwal = (db: Db, waktu: number, modal: number) =>
+  db.runAsync('INSERT INTO hari (tanggal, modal_awal) VALUES (?, ?) ON CONFLICT (tanggal) DO UPDATE SET modal_awal = excluded.modal_awal', [kunciHari(waktu), modal]);
+export const simpanSelisihCup = (db: Db, waktu: number, cup: number) =>
+  db.runAsync('INSERT INTO hari (tanggal, selisih_cup) VALUES (?, ?) ON CONFLICT (tanggal) DO UPDATE SET selisih_cup = excluded.selisih_cup', [kunciHari(waktu), cup]);
 export const simpanTutup = (db: Db, waktu: number, uang: number, cup: number | null) =>
   db.runAsync(
     'INSERT INTO hari (tanggal, selisih_uang, selisih_cup) VALUES (?, ?, ?) ON CONFLICT (tanggal) DO UPDATE SET selisih_uang = excluded.selisih_uang, selisih_cup = excluded.selisih_cup',
@@ -141,13 +176,25 @@ export async function ringkas(db: Db, hari: number, kini: number): Promise<Ringk
      JOIN penjualan p ON p.id = i.penjualan_id WHERE p.batal = 0 AND p.waktu >= ? GROUP BY i.nama ORDER BY n DESC, i.nama`, [sejak]);
   const keluar = await db.getFirstAsync<{ ada: number; biaya: number }>('SELECT COUNT(*) ada, COALESCE(SUM(jumlah), 0) biaya FROM pengeluaran WHERE waktu >= ?', [sejak]);
   const h = hari === 1
-    ? await db.getFirstAsync<{ cup: number | null; selisih_uang: number | null; selisih_cup: number | null }>('SELECT * FROM hari WHERE tanggal = ?', [kunciHari(kini)])
+    ? await db.getFirstAsync<{ modal_awal: number; cup: number | null; selisih_uang: number | null; selisih_cup: number | null }>('SELECT * FROM hari WHERE tanggal = ?', [kunciHari(kini)])
     : null;
   const total = jual?.total ?? 0, qris = jual?.qris ?? 0, biaya = keluar?.biaya ?? 0, tunai = total - qris;
-  const gelas = per.reduce((a, p) => a + p.n, 0), modal = per.reduce((a, p) => a + p.modal, 0), cup = h?.cup ?? null;
+  const gelas = per.reduce((a, p) => a + p.n, 0), modal = per.reduce((a, p) => a + p.modal, 0), cup = h?.cup ?? null, modalAwal = h?.modal_awal ?? 0;
   return {
-    ada: Boolean(jual?.ada || keluar?.ada), total, qris, tunai, gelas, biaya, untung: total - modal - biaya, laci: tunai - biaya,
+    ada: Boolean(jual?.ada || keluar?.ada), total, qris, tunai, gelas, biaya, untung: total - modal - biaya, modalAwal, laci: modalAwal + tunai - biaya,
     cup, sisa: cup === null ? null : cup - gelas, selisihUang: h?.selisih_uang ?? null, selisihCup: h?.selisih_cup ?? null,
     per: per.map(({ nama, n }) => ({ nama, n })),
   };
+}
+
+export interface Harian { tanggal: string; total: number; biaya: number }
+export async function perHari(db: Db, sejak: number): Promise<Harian[]> {
+  const hasil = new Map<string, Harian>();
+  const tambah = (waktu: number, total: number, biaya: number) => {
+    const tanggal = kunciHari(waktu), h = hasil.get(tanggal) ?? { tanggal, total: 0, biaya: 0 };
+    hasil.set(tanggal, { tanggal, total: h.total + total, biaya: h.biaya + biaya });
+  };
+  for (const j of await db.getAllAsync<{ waktu: number; total: number }>('SELECT waktu, total FROM penjualan WHERE batal = 0 AND waktu >= ?', [sejak])) tambah(j.waktu, j.total, 0);
+  for (const k of await db.getAllAsync<{ waktu: number; jumlah: number }>('SELECT waktu, jumlah FROM pengeluaran WHERE waktu >= ?', [sejak])) tambah(k.waktu, 0, k.jumlah);
+  return [...hasil.values()].sort((a, b) => (a.tanggal < b.tanggal ? -1 : 1));
 }

@@ -37,6 +37,7 @@ export const WARNA = ['#A8480F', '#E0A018', '#C98B5E', '#D9506B', '#5C9A3A', '#5
 export const ribu = (n: number) =>
   (n < 0 ? '-' : '') + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 export const rp = (n: number) => (n < 0 ? '-Rp' : 'Rp') + ribu(Math.abs(n));
+export const teksSelisih = (n: number) => (n === 0 ? 'Cocok' : n < 0 ? `Kurang ${rp(-n)}` : `Lebih ${rp(n)}`);
 export const angka = (s: string) => Number(s.replace(/\D/g, '').slice(0, 9)) || 0;
 export const adaAngka = (s: string) => /\d/.test(s);
 
@@ -68,6 +69,12 @@ export const isiKeranjang = (produk: Produk[], keranjang: Keranjang): Item[] =>
   produk
     .filter((p) => !p.habis && keranjang[p.id] > 0)
     .map((p) => ({ produkId: p.id, nama: p.nama, harga: p.harga, modal: p.modal, jumlah: keranjang[p.id] }));
+
+// Semua kata harus ada di nama, urutannya bebas: "jumbo teh" menemukan "Es Teh Jumbo".
+export const cariProduk = (produk: Produk[], kata: string) => {
+  const bagian = kata.toLowerCase().split(/\s+/).filter(Boolean);
+  return produk.filter((p) => bagian.every((b) => p.nama.toLowerCase().includes(b)));
+};
 
 // Uang yang mungkin diberikan pembeli, di atas total.
 export const pecahan = (total: number) =>

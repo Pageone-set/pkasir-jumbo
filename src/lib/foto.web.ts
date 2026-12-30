@@ -10,3 +10,6 @@ export async function simpanFoto(uri: string) {
   });
 }
 export function hapusFoto(_nama: string) {}
+export const dataUri = async (nama: string) => nama;
+export const ambilFoto = async (_nama: string[]): Promise<Record<string, string>> => ({});
+export async function tulisFoto(_foto: Record<string, string>) {}

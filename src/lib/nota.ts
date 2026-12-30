@@ -1,6 +1,6 @@
 // Teks nota dan laporan untuk kertas 58 mm: 32 huruf per baris.
 import { jam, ribu, tanggal, type Penjualan } from './hitung.ts';
-import type { Ringkas, Toko } from './data.ts';
+import type { Ringkas, Shift, Toko } from './data.ts';
 
 const LEBAR = 32;
 const GARIS = '-'.repeat(LEBAR);
@@ -47,7 +47,7 @@ export const teksNota = (toko: Toko, j: Penjualan) =>
     ...tengah(toko.pesan),
   ].join('\n');
 
-export const teksLaporan = (toko: Toko, r: Ringkas, hari: number, kini: number) =>
+export const teksLaporan = (toko: Toko, r: Ringkas, hari: number, kini: number, shift: Shift[] = []) =>
   [
     ...kepala(toko),
     ...tengah(hari === 1 ? 'LAPORAN HARIAN' : `LAPORAN ${hari} HARI`),
@@ -63,6 +63,8 @@ export const teksLaporan = (toko: Toko, r: Ringkas, hari: number, kini: number) 
     GARIS,
     ...r.per.map((p) => kiriKanan(p.nama, String(p.n))),
     ...(r.cup === null ? [] : [GARIS, kiriKanan('Cup dibawa', ribu(r.cup)), kiriKanan('Cup sisa', ribu(r.sisa ?? 0))]),
+    ...(shift.length ? [GARIS, 'SHIFT', ...shift.flatMap((s) => [kiriKanan(s.nama, ribu(s.total)), kiriKanan('  Modal awal', ribu(s.modal)), ...(s.selisih === null ? [] : [kiriKanan('  Selisih tunai', ribu(s.selisih))])])] : []),
+    ...(r.modalAwal ? [GARIS, kiriKanan('Modal awal', ribu(r.modalAwal)), kiriKanan('Tunai seharusnya', ribu(r.laci))] : []),
     ...(r.selisihUang === null ? [] : [GARIS, kiriKanan('Selisih tunai', ribu(r.selisihUang))]),
     ...(r.selisihCup === null ? [] : [kiriKanan('Selisih cup', ribu(r.selisihCup))]),
   ].join('\n');

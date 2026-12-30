@@ -21,3 +21,23 @@ export function hapusFoto(nama: string) {
     // File sudah tidak ada: tidak perlu tindakan.
   }
 }
+
+export async function dataUri(nama: string) {
+  const f = nama ? new File(folder(), nama) : null;
+  return f?.exists ? `data:image/jpeg;base64,${await f.base64()}` : '';
+}
+
+/* ---------- Untuk backup ---------- */
+export async function ambilFoto(nama: string[]) {
+  const hasil: Record<string, string> = {};
+  for (const n of nama) {
+    const f = new File(folder(), n);
+    if (n && f.exists) hasil[n] = await f.base64();
+  }
+  return hasil;
+}
+export async function tulisFoto(foto: Record<string, string>) {
+  const d = folder();
+  if (!d.exists) d.create({ intermediates: true });
+  for (const [n, isi] of Object.entries(foto)) await new File(d, n).write(isi, { encoding: 'base64' });
+}

@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Logo } from '../logo';
@@ -15,7 +16,7 @@ export default function Mulai() {
     await segarkan();
   };
   return (
-    <Layar bawah={<Tombol besar teks="Mulai jualan" onPress={mulai} />}>
+    <Layar bawah={<><Tombol besar teks="Mulai jualan" onPress={mulai} /><Tombol jenis="garis" teks="Pulihkan dari backup" onPress={() => router.push('/backup')} /></>}>
       <View style={[s.kosong, { flexGrow: 0 }]}>
         <Logo ukuran={104} />
         <T gaya="judul" tengah accessibilityRole="header">Nama jualanmu apa?</T>

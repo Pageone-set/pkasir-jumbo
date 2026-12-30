@@ -2,12 +2,15 @@ import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { bagikan } from '../../lib/bagikan';
-import { catatPengeluaran, ringkas, type Db } from '../../lib/data';
-import { angka, rp } from '../../lib/hitung';
+import { bagikanPdf, cetak } from '../../lib/berkas';
+import { catatPengeluaran, daftarPengeluaran, daftarShift, perHari, ringkas, type Db } from '../../lib/data';
+import { dataUri } from '../../lib/foto';
+import { angka, awalRentang, jam, kunciHari, rp, tanggal, teksSelisih } from '../../lib/hitung';
 import { useBaca, useKasir } from '../../lib/keadaan';
 import { teksLaporan } from '../../lib/nota';
-import { ChevronRight, Plus, ReceiptText, Share2, Wallet } from '../../ikon';
-import { Baris, Daftar, Gelas, Isian, J, Ket, Layar, Lembar, Pasangan, Pil, R, s, T, Tombol, W } from '../../ui';
+import { htmlLaporan } from '../../lib/pdf';
+import { ChevronRight, FileText, Plus, Printer, ReceiptText, Share2, Wallet } from '../../ikon';
+import { Baris, Daftar, Gelas, Isian, J, Ket, Layar, Lembar, Pasangan, Pesan, Pil, R, s, T, Tombol, W } from '../../ui';
 
 const RENTANG = [[1, 'Hari ini'], [7, '7 hari'], [30, '30 hari']] as const;
 
@@ -31,17 +34,31 @@ function Pengeluaran({ buka, tutup }: { buka: boolean; tutup: () => void }) {
 }
 
 export default function Laporan() {
-  const { toko } = useKasir();
+  const { db, toko } = useKasir();
+  const pakaiShift = toko.shift === '1';
+  const [kirim, aturKirim] = useState(false), [gagal, aturGagal] = useState(false);
   const [hari, aturHari] = useState<number>(1), [keluar, aturKeluar] = useState(false);
-  const r = useBaca(useCallback((d: Db) => ringkas(d, hari, Date.now()), [hari]));
+  const isi = useBaca(useCallback(async (d: Db) => ({ r: await ringkas(d, hari, Date.now()), shift: await daftarShift(d, awalRentang(hari, Date.now())) }), [hari]));
   const pil = <View style={s.dua}>{RENTANG.map(([n, t]) => <Pil key={n} teks={t} pilih={n === hari} onPress={() => aturHari(n)} />)}</View>;
   const lembar = <Pengeluaran buka={keluar} tutup={() => aturKeluar(false)} />;
   const catat = <Baris atas kiri={<Wallet color={W.teksKedua} />} judul="Catat pengeluaran" ket="Es batu, gas, parkir" kanan={<Plus color={W.teksKedua} />} onPress={() => aturKeluar(true)} />;
-  if (!r) return <Layar tab judul="Laporan">{pil}</Layar>;
+  if (!isi) return <Layar tab judul="Laporan">{pil}</Layar>;
+  const { r, shift } = isi, buka = shift.find((x) => !x.selesai);
+  const tutup = hari !== 1 ? null : pakaiShift
+    ? buka && <Tombol teks={`Tutup shift ${buka.nama}`} onPress={() => router.push('/tutup')} />
+    : <Tombol teks={r.selisihUang === null ? 'Tutup jualan' : 'Hitung ulang tutup jualan'} onPress={() => router.push('/tutup')} />;
+  const html = async () => {
+    const kini = Date.now(), dari = awalRentang(hari, kini);
+    return htmlLaporan({ toko, logo: await dataUri(toko.logo), r, hari, dari, kini, shift, harian: await perHari(db, dari), keluar: await daftarPengeluaran(db, dari) });
+  };
+  const jalankan = async (tugas: (h: string) => Promise<void>) => {
+    aturKirim(false); aturGagal(false);
+    try { await tugas(await html()); } catch { aturGagal(true); }
+  };
   if (!r.ada) return (
     <Layar tab judul="Laporan">{pil}
       <View style={s.kosong}><Gelas warna="#A8480F" tinggi={110} /><T gaya="subjudul">Belum ada penjualan</T><Ket tengah>Hasil jualan muncul di sini setelah gelas pertama.</Ket><Tombol teks="Mulai jualan" onPress={() => router.navigate('/')} /></View>
-      <Daftar>{catat}</Daftar>{lembar}
+      {pakaiShift && tutup}<Daftar>{catat}</Daftar>{lembar}
     </Layar>
   );
   const putih = W.teksPadaAksi, terbanyak = r.per[0]?.n ?? 1;
@@ -54,16 +71,27 @@ export default function Laporan() {
         <View style={g.garis} />
         {[['Terjual', `${r.gelas} gelas`], ['Tunai', rp(r.tunai)], ['QRIS', rp(r.qris)], ['Pengeluaran', rp(r.biaya)], ['Kira-kira untung', rp(r.untung)]].map(([a, b]) => <Pasangan key={a} kiri={a} kanan={b} warna={putih} />)}
       </View>
-      {hari === 1 && <Tombol teks={r.selisihUang === null ? 'Tutup jualan' : 'Hitung ulang tutup jualan'} onPress={() => router.push('/tutup')} />}
-      <Tombol jenis="garis" Ikon={Share2} teks="Bagikan laporan" onPress={() => bagikan(teksLaporan(toko, r, hari, Date.now()))} />
+      {tutup}
+      <Tombol jenis="garis" Ikon={Share2} teks="Bagikan laporan" onPress={() => aturKirim(true)} />
+      {gagal && <Pesan>PDF belum dibuat. Coba lagi.</Pesan>}
       <Daftar>{catat}
         <Baris kiri={<ReceiptText color={W.teksKedua} />} judul="Semua catatan" kanan={<ChevronRight color={W.teksKedua} />} onPress={() => router.push({ pathname: '/riwayat', params: { hari } })} />
       </Daftar>
+      {shift.length > 0 && <>
+        <T gaya="subjudul" style={{ marginTop: J[3] }}>Shift</T>
+        <Daftar>{shift.map((x, i) => <Baris key={x.id} atas={i === 0} judul={x.nama} kanan={<T tebal={700}>{rp(x.total)}</T>}
+          ket={`${tanggal(x.mulai)} ${jam(x.mulai)} - ${x.selesai ? jam(x.selesai) : 'masih buka'}${x.selisih === null ? '' : `\nUang tunai: ${teksSelisih(x.selisih).toLowerCase().replace('rp', 'Rp')}`}`} />)}</Daftar>
+      </>}
       {r.per.length > 0 && <>
         <T gaya="subjudul" style={{ marginTop: J[3] }}>Paling laku</T>
         <View style={s.kartu}>{r.per.map((p) => <View key={p.nama} style={{ gap: J[1], marginBottom: J[1] }}><Pasangan kiri={p.nama} kanan={String(p.n)} /><View style={g.rel}><View style={[g.batang, { width: `${(p.n / terbanyak) * 100}%` }]} /></View></View>)}</View>
       </>}
       {lembar}
+      <Lembar buka={kirim} tutup={() => aturKirim(false)} judul="Bagikan laporan">
+        <Tombol Ikon={FileText} teks="PDF" onPress={() => jalankan((h) => bagikanPdf(h, `Laporan-${kunciHari(Date.now())}${hari > 1 ? `-${hari}hari` : ''}.pdf`))} />
+        <Tombol jenis="garis" Ikon={Share2} teks="Teks WhatsApp" onPress={() => { aturKirim(false); void bagikan(teksLaporan(toko, r, hari, Date.now(), shift)); }} />
+        <Tombol jenis="garis" Ikon={Printer} teks="Cetak ke printer kertas A4" onPress={() => jalankan(cetak)} />
+      </Lembar>
     </Layar>
   );
 }

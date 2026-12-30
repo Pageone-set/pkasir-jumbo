@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { ringkas, simpanCup, type Db } from '../../lib/data';
-import { adaAngka, angka, isiKeranjang, jumlahGelas, ribu, rp, totalItem, type Produk } from '../../lib/hitung';
+import { ringkas, shiftBuka, simpanCup, simpanModalAwal, type Db } from '../../lib/data';
+import { adaAngka, angka, cariProduk, isiKeranjang, jam, jumlahGelas, ribu, rp, totalItem, type Produk } from '../../lib/hitung';
 import { useBaca, useKasir } from '../../lib/keadaan';
+import { BelumBukaShift } from '../../buka-shift';
 import { Minus } from '../../ikon';
-import { GambarProduk, Isian, J, Ket, Layar, Lembar, Pil, R, s, T, Tombol, W } from '../../ui';
+import { Cari, GambarProduk, Isian, J, Ket, Layar, Lembar, Pil, R, s, T, Tautan, Tombol, W } from '../../ui';
 
 function Kartu({ p, n, lebar }: { p: Produk; n: number; lebar: number }) {
   const { ubahJumlah } = useKasir();
@@ -30,26 +31,37 @@ function Kartu({ p, n, lebar }: { p: Produk; n: number; lebar: number }) {
 
 export default function Jualan() {
   const { db, toko, produk, keranjang, segarkan } = useKasir();
-  const r = useBaca(useCallback((d: Db) => ringkas(d, 1, Date.now()), []));
-  const [cup, aturCup] = useState<string | null>(null);
+  const pakaiShift = toko.shift === '1';
+  const isi = useBaca(useCallback(async (d: Db) => ({ r: await ringkas(d, 1, Date.now()), shift: await shiftBuka(d) }), []));
+  const r = isi?.r;
+  const [cup, aturCup] = useState<string | null>(null), [modal, aturModal] = useState('');
+  const [kata, aturKata] = useState('');
+  const tampil = cariProduk(produk, kata);
   const item = isiKeranjang(produk, keranjang), n = jumlahGelas(item);
   const lebar = (useWindowDimensions().width - J[4] * 2 - J[3]) / 2;
   const sisa = r?.sisa ?? null;
 
   const simpan = async () => {
     await simpanCup(db, Date.now(), adaAngka(cup ?? '') ? angka(cup ?? '') : null);
+    if (!pakaiShift) await simpanModalAwal(db, Date.now(), angka(modal));
     aturCup(null);
     await segarkan();
   };
+  if (!isi) return <Layar tab judul={toko.nama}>{null}</Layar>;
+  if (pakaiShift && !isi.shift) return <Layar tab judul={toko.nama}><BelumBukaShift /></Layar>;
   return (
     <Layar tab judul={toko.nama}
-      kanan={<Pil teks={sisa === null ? 'Isi jumlah cup' : `Sisa ${ribu(sisa)} cup`} tipis={sisa !== null && sisa <= 10} onPress={() => aturCup(r?.cup == null ? '' : ribu(r.cup))} />}
-      bawah={produk.length > 0 && <Tombol besar mati={!n} teks={n ? `Bayar ${n}` : 'Ketuk minuman yang dibeli'} teksKanan={n ? rp(totalItem(item)) : undefined} onPress={() => router.push('/bayar')} />}>
-      {produk.length ? <View style={g.rak}>{produk.map((p) => <Kartu key={p.id} p={p} n={p.habis ? 0 : keranjang[p.id] ?? 0} lebar={lebar} />)}</View> : (
+      kanan={<Pil teks={sisa === null ? (pakaiShift ? 'Isi jumlah cup' : 'Isi modal & cup') : `Sisa ${ribu(sisa)} cup`} tipis={sisa !== null && sisa <= 10} onPress={() => { aturModal(r?.modalAwal ? ribu(r.modalAwal) : ''); aturCup(r?.cup == null ? '' : ribu(r.cup)); }} />}
+      atas={produk.length > 0 && <><Cari label="Cari menu" nilai={kata} ubah={aturKata} />{pakaiShift && isi.shift && <Ket style={{ marginTop: J[2] }}>Shift {isi.shift.nama}, buka sejak {jam(isi.shift.mulai)}</Ket>}</>}
+      bawah={produk.length > 0 && <Tombol besar mati={!n} teks={n ? `Bayar ${n}` : 'Ketuk minuman yang dibeli'} teksKanan={n ? rp(totalItem(item)) : undefined} onPress={() => { aturKata(''); router.push('/bayar'); }} />}>
+      {tampil.length ? <View style={g.rak}>{tampil.map((p) => <Kartu key={p.id} p={p} n={p.habis ? 0 : keranjang[p.id] ?? 0} lebar={lebar} />)}</View> : produk.length ? (
+        <View style={s.kosong}><T gaya="subjudul" tengah>Menu tidak ditemukan</T><Ket tengah>Tidak ada menu bernama “{kata.trim()}”.</Ket><Tautan teks="Lihat semua menu" onPress={() => aturKata('')} /></View>
+      ) : (
         <View style={s.kosong}><T gaya="subjudul">Belum ada produk</T><Ket tengah>Tambahkan minuman pertama untuk mulai jualan.</Ket><Tombol teks="Tambah produk" onPress={() => router.push('/ubah')} /></View>
       )}
-      <Lembar buka={cup !== null} tutup={() => aturCup(null)} judul="Cup hari ini">
-        <Isian uang fokus label="Jumlah cup yang dibawa" nilai={cup ?? ''} ubah={aturCup} contoh="100" ket="Tambahkan kalau mengambil cup lagi." />
+      <Lembar buka={cup !== null} tutup={() => aturCup(null)} judul={pakaiShift ? 'Cup hari ini' : 'Awal jualan hari ini'}>
+        {!pakaiShift && <Isian uang label="Modal kembalian awal" nilai={modal} ubah={aturModal} contoh="50.000" ket="Uang di laci sebelum mulai jualan. Boleh kosong." />}
+        <Isian uang label="Jumlah cup yang dibawa" nilai={cup ?? ''} ubah={aturCup} contoh="100" ket="Tambahkan kalau mengambil cup lagi." />
         <Tombol teks="Simpan" onPress={simpan} />
       </Lembar>
     </Layar>

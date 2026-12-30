@@ -30,6 +30,7 @@ function Navigasi() {
         <Stack.Screen name="profil" />
         <Stack.Screen name="qris" />
       </Stack.Protected>
+      <Stack.Screen name="backup" />
     </Stack>
   );
 }

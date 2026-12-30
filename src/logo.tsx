@@ -6,7 +6,7 @@ const GELAS = 'M20 29h56a4.5 4.5 0 0 1 0 9H20a4.5 4.5 0 0 1 0-9Z M26 42h44a3 3 0
 const CENTANG = 'M37 65 45 74 62 7';
 
 export const Logo = ({ ukuran }: { ukuran: number }) => (
-  <Svg width={ukuran} height={ukuran} viewBox="0 0 96 96" accessibilityLabel="Logo P.Kasir Jumbo">
+  <Svg width={ukuran} height={ukuran} viewBox="0 0 96 96" accessibilityLabel="Logo PageIce">
     <Defs><ClipPath id="gelas"><Path d={GELAS} /></ClipPath></Defs>
     <G fill="none" strokeWidth={9} strokeLinecap="round" strokeLinejoin="round">
       <Path d={CENTANG} stroke={W.sorot} />

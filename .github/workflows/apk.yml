@@ -58,7 +58,7 @@ jobs:
           KUNCI="$RUNNER_TEMP/kunci.p12"
           trap 'rm -f "$KUNCI"' EXIT
           echo "$KUNCI_BASE64" | base64 -d > "$KUNCI"
-          HASIL="PKasirJumbo-$(jq -r .expo.version app.json)-$GITHUB_RUN_NUMBER.apk"
+          HASIL="PageIce-$(jq -r .expo.version app.json)-$GITHUB_RUN_NUMBER.apk"
           "$ALAT/apksigner" sign --ks "$KUNCI" --ks-type PKCS12 --ks-pass env:KUNCI_SANDI --out "$HASIL" android/app/build/outputs/apk/release/app-release.apk
           "$ALAT/apksigner" verify --print-certs "$HASIL"
           "$ALAT/zipalign" -c -P 16 4 "$HASIL"
@@ -67,7 +67,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: PKasirJumbo-APK
-          path: PKasirJumbo-*.apk
+          name: PageIce-APK
+          path: PageIce-*.apk
           if-no-files-found: error
           retention-days: 30

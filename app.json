@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "P.Kasir Jumbo",
+    "name": "PageIce",
     "slug": "pkasir-jumbo",
     "scheme": "pkasirjumbo",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
