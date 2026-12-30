@@ -13,7 +13,7 @@ export interface Cadangan {
 // Urutan mengikuti relasi: induk dulu. Penghapusan memakai urutan terbalik.
 const TABEL = ['produk', 'shift', 'penjualan', 'penjualan_item', 'pengeluaran', 'hari', 'pengaturan'];
 // Milik HP ini, bukan milik data toko: tidak ikut berpindah saat memulihkan backup.
-const LOKAL = ['drive', 'driveTerakhir', 'driveTunda', 'perangkat'];
+const LOKAL = ['drive', 'driveTerakhir', 'driveTunda', 'perangkat', 'printer', 'printerNama', 'cetakOtomatis'];
 const versiDb = async (db: Db) => (await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []))?.user_version ?? 0;
 
 export async function kumpulkan(db: Db, dibuat: number): Promise<Omit<Cadangan, 'foto'>> {

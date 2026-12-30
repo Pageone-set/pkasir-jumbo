@@ -3,13 +3,14 @@ import type { LucideIcon } from 'lucide-react-native';
 import { Check, ChevronLeft, Search, TriangleAlert, X } from './ikon';
 import type { ReactNode } from 'react';
 import {
-  Image, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Image, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View,
   type StyleProp, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { uriFoto } from './lib/foto';
 import { adaAngka, angka, ribu, type Produk } from './lib/hitung';
+import { ISI_MAKS, lebarPanel, modeSamping } from './lib/tata';
 import token from './tokens.json';
 
 export const W = token.warna.terang;
@@ -32,26 +33,44 @@ export function T({ gaya = 'isi', tebal, warna = W.teks, tengah, style, ...p }: 
 export const Ket = (p: TextProps & { tengah?: boolean }) => <T gaya="kecil" warna={W.teksKedua} {...p} />;
 
 /* ---------- Kerangka layar ---------- */
-export function Layar({ judul, kembali, kanan, atas, bawah, tab, hijau, children }: {
-  judul?: string; kembali?: boolean; kanan?: ReactNode; atas?: ReactNode; bawah?: ReactNode; tab?: boolean; hijau?: boolean; children: ReactNode;
+export function useSamping() {
+  const { width, height } = useWindowDimensions();
+  return modeSamping(width, height);
+}
+// Susunan dasarnya sama di kedua arah, supaya isian tidak hilang saat HP diputar.
+export function Layar({ judul, kembali, depan, kanan, atas, bawah, panel, tab, hijau, lebar, children }: {
+  judul?: string; kembali?: boolean; depan?: ReactNode; kanan?: ReactNode; atas?: ReactNode; bawah?: ReactNode; tab?: boolean; hijau?: boolean; children: ReactNode;
+  panel?: ReactNode; // isi panel kanan, hanya tampil saat landscape
+  lebar?: boolean; // memakai seluruh lebar layar, untuk rak menu
 }) {
-  const tepi = useSafeAreaInsets();
+  const tepi = useSafeAreaInsets(), { width, height } = useWindowDimensions(), samping = modeSamping(width, height);
+  const adaPanel = samping && Boolean(bawah || panel);
   return (
-    <KeyboardAvoidingView behavior="padding" style={[s.penuh, { backgroundColor: hijau ? W.aksi : W.latar, paddingTop: tepi.top }]}>
-      {judul !== undefined && (
-        <View style={s.kepala}>
-          {kembali && (
-            <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Kembali" style={s.kembali}>
-              <ChevronLeft color={W.teks} size={26} />
-            </Pressable>
-          )}
-          <T gaya="judul" numberOfLines={1} accessibilityRole="header" style={s.penuh}>{judul}</T>
-          {kanan}
+    <KeyboardAvoidingView behavior="padding" style={[s.penuh, samping && s.baring, { backgroundColor: hijau ? W.aksi : W.latar, paddingTop: tepi.top, paddingLeft: samping && tab ? 0 : tepi.left, paddingRight: adaPanel ? 0 : tepi.right }]}>
+      <View style={s.penuh}>
+        {judul !== undefined && (
+          <View style={s.kepala}>
+            {kembali && (
+              <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Kembali" style={s.kembali}>
+                <ChevronLeft color={W.teks} size={26} />
+              </Pressable>
+            )}
+            {depan}
+            <T gaya="judul" numberOfLines={1} accessibilityRole="header" style={s.penuh}>{judul}</T>
+            {samping && atas ? <View style={s.penuh}>{atas}</View> : null}
+            {kanan}
+          </View>
+        )}
+        {!samping && atas ? <View style={s.atas}>{atas}</View> : null}
+        <ScrollView style={s.penuh} contentContainerStyle={[s.isi, !lebar && s.isiMaks, samping && !tab && { paddingBottom: J[6] + tepi.bottom }]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      </View>
+      {adaPanel ? (
+        <View style={[s.panel, { width: lebarPanel(width, height) + tepi.right, paddingRight: tepi.right, paddingBottom: tepi.bottom }, hijau && s.panelHijau]}>
+          <ScrollView style={s.penuh} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.panelIsi, !panel && s.panelBawah]}>{panel || bawah}</ScrollView>
+          {panel && bawah ? <View style={s.panelKaki}>{bawah}</View> : null}
         </View>
-      )}
-      {atas ? <View style={s.atas}>{atas}</View> : null}
-      <ScrollView style={s.penuh} contentContainerStyle={s.isi} keyboardShouldPersistTaps="handled">{children}</ScrollView>
-      {bawah ? <View style={[s.bawah, hijau && s.bawahHijau, { paddingBottom: J[3] + (tab ? 0 : tepi.bottom) }]}>{bawah}</View> : !tab && <View style={{ height: tepi.bottom }} />}
+      ) : samping ? null : bawah ? <View style={[s.bawah, hijau && s.bawahHijau, { paddingBottom: J[3] + (tab ? 0 : tepi.bottom) }]}><View style={[s.bawahIsi, lebar && s.tanpaMaks]}>{bawah}</View></View>
+        : !tab && <View style={{ height: tepi.bottom }} />}
     </KeyboardAvoidingView>
   );
 }
@@ -77,9 +96,9 @@ export function Lembar({ buka, tutup, judul, children }: { buka: boolean; tutup:
 type Jenis = 'utama' | 'garis' | 'sorot' | 'bahaya' | 'garisPutih';
 const JENIS: Record<Jenis, { latar: string; tekan: string; garis: string; teks: string }> = {
   utama: { latar: W.aksi, tekan: W.aksiTekan, garis: W.aksi, teks: W.teksPadaAksi },
-  garis: { latar: W.permukaan, tekan: W.terpilih, garis: W.aksi, teks: W.aksi },
+  garis: { latar: W.latar, tekan: W.terpilih, garis: W.aksi, teks: W.aksi },
   sorot: { latar: W.sorot, tekan: W.sorot, garis: W.sorot, teks: W.teksPadaSorot },
-  bahaya: { latar: W.permukaan, tekan: W.bahayaLatar, garis: W.bahaya, teks: W.bahaya },
+  bahaya: { latar: W.latar, tekan: W.bahayaLatar, garis: W.bahaya, teks: W.bahaya },
   garisPutih: { latar: W.aksi, tekan: W.aksiTekan, garis: W.teksPadaAksi, teks: W.teksPadaAksi },
 };
 export function Tombol({ teks, teksKanan, Ikon, jenis = 'utama', besar, mati, onPress, style }: {
@@ -161,19 +180,32 @@ export const Pasangan = ({ kiri, kanan, warna, tebal = 500 }: { kiri: string; ka
 );
 
 /* ---------- Gambar ---------- */
-export const Gelas = ({ warna, tinggi = 74 }: { warna: string; tinggi?: number }) => (
-  <Svg width={(tinggi * 54) / 74} height={tinggi} viewBox="0 0 54 74">
-    <Path d="M31 20 36 2" stroke={W.teks} strokeWidth={4.5} strokeLinecap="round" />
-    <Path d="M8 20h38l-4 48a5 5 0 0 1-5 4H17a5 5 0 0 1-5-4Z" fill={warna} />
-    <Path d="M8 20h38l-.9 10H8.9Z" fill="#fff" opacity={0.55} />
-    <Rect x={15} y={35} width={10} height={10} rx={3} fill="#fff" opacity={0.45} />
-    <Rect x={28} y={40} width={10} height={10} rx={3} fill="#fff" opacity={0.35} />
-    <Rect x={3} y={14} width={48} height={7} rx={3.5} fill={W.teks} />
-  </Svg>
-);
-export const GambarProduk = ({ p, kecil }: { p: Produk; kecil?: boolean }) => (
-  <View style={[kecil ? s.gambarKecil : s.gambar, Boolean(p.habis) && s.pudar]}>
-    {p.foto ? <Image source={{ uri: uriFoto(p.foto) }} style={s.foto} resizeMode="cover" /> : <Gelas warna={p.warna} tinggi={kecil ? 40 : 74} />}
+// Gelas bening berisi teh dan es. Warna isi mengikuti warna produk.
+export function Gelas({ warna, tinggi = 74 }: { warna: string; tinggi?: number }) {
+  const id = `g${warna.replace(/\W/g, '')}`;
+  return (
+    <Svg width={(tinggi * 84) / 120} height={tinggi} viewBox="0 0 84 120">
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor={warna} stopOpacity={0.78} /><Stop offset="0.45" stopColor={warna} /><Stop offset="1" stopColor={warna} stopOpacity={0.88} />
+        </LinearGradient>
+      </Defs>
+      <Ellipse cx={43} cy={113} rx={30} ry={5} fill={W.teks} opacity={0.1} />
+      <Path d="M12 30h60l-6 76a7 7 0 0 1-7 6H25a7 7 0 0 1-7-6Z" fill="#fff" />
+      <Path d="M13.200 45h57.600l-4.800 61a7 7 0 0 1-7 6H25a7 7 0 0 1-7-6Z" fill={`url(#${id})`} />
+      <Path d="M48 45 58 3" stroke={W.aksi} strokeWidth={6} strokeLinecap="round" />
+      <Rect x={22} y={41} width={16} height={16} rx={4} fill="#fff" opacity={0.6} transform="rotate(-10 30 49)" />
+      <Rect x={43} y={44} width={17} height={17} rx={4} fill="#fff" opacity={0.45} transform="rotate(12 51 52)" />
+      <Rect x={29} y={61} width={15} height={15} rx={4} fill="#fff" opacity={0.3} transform="rotate(16 36 68)" />
+      <Path d="M20 50 24 103" stroke="#fff" strokeWidth={4} strokeLinecap="round" opacity={0.45} />
+      <Path d="M12 30h60l-6 76a7 7 0 0 1-7 6H25a7 7 0 0 1-7-6Z" fill="none" stroke={W.teks} strokeOpacity={0.14} strokeWidth={1.5} />
+      <Rect x={7} y={24} width={70} height={9} rx={4.5} fill={W.teks} />
+    </Svg>
+  );
+}
+export const GambarProduk = ({ p, kecil, tinggi = 96 }: { p: Produk; kecil?: boolean; tinggi?: number }) => (
+  <View style={[kecil ? s.gambarKecil : [s.gambar, { height: tinggi }], Boolean(p.habis) && s.pudar]}>
+    {p.foto ? <Image source={{ uri: uriFoto(p.foto) }} style={s.foto} resizeMode="cover" /> : <Gelas warna={p.warna} tinggi={kecil ? 46 : tinggi - 8} />}
   </View>
 );
 
@@ -183,11 +215,17 @@ export const s = StyleSheet.create({
   kepala: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: J[2], paddingHorizontal: J[4], paddingTop: J[2] },
   kembali: { width: 48, height: 48, marginLeft: -J[3], alignItems: 'center', justifyContent: 'center' },
   isi: { flexGrow: 1, gap: J[3], paddingHorizontal: J[4], paddingTop: J[3], paddingBottom: J[6] },
-  bawah: { gap: J[2], paddingHorizontal: J[4], paddingTop: J[3], backgroundColor: W.permukaan, borderTopWidth: 1, borderTopColor: W.garis },
+  isiMaks: { width: '100%', maxWidth: ISI_MAKS, alignSelf: 'center' }, baring: { flexDirection: 'row' },
+  panel: { flexGrow: 0, flexShrink: 0, backgroundColor: W.permukaan, borderLeftWidth: 1, borderLeftColor: W.garis }, panelHijau: { backgroundColor: W.aksi, borderLeftWidth: 0 },
+  panelIsi: { flexGrow: 1, gap: J[2], padding: J[4] }, panelBawah: { justifyContent: 'flex-end' },
+  panelKaki: { gap: J[2], paddingHorizontal: J[4], paddingVertical: J[3], borderTopWidth: 1, borderTopColor: W.garis },
+  tanpaMaks: { maxWidth: '100%' },
+  bawahIsi: { width: '100%', maxWidth: ISI_MAKS, alignSelf: 'center', gap: J[2] },
+  bawah: { paddingHorizontal: J[4], paddingTop: J[3], backgroundColor: W.latar, borderTopWidth: 1, borderTopColor: W.garis },
   bawahHijau: { backgroundColor: W.aksi, borderTopWidth: 0 },
   tirai: { flex: 1, minHeight: 60, backgroundColor: 'rgba(7, 39, 28, 0.6)' },
   lembar: { flexShrink: 1, backgroundColor: 'rgba(7, 39, 28, 0.6)' },
-  lembarIsi: { gap: J[3], padding: J[4], paddingTop: J[5], backgroundColor: W.latar, borderTopLeftRadius: R.l, borderTopRightRadius: R.l },
+  lembarIsi: { width: '100%', maxWidth: 560, alignSelf: 'center', gap: J[3], padding: J[4], paddingTop: J[5], backgroundColor: W.latar, borderTopLeftRadius: R.l, borderTopRightRadius: R.l },
   tombol: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: J[4], paddingVertical: 6, borderRadius: R.m, borderWidth: 2 },
   pisah: { justifyContent: 'space-between' }, tekan: { transform: [{ scale: 0.98 }] },
   mati: { backgroundColor: W.permukaanTekan, borderColor: W.permukaanTekan },
@@ -197,7 +235,7 @@ export const s = StyleSheet.create({
   isian: { gap: 6 },
   kotak: { ...huruf('subjudul'), lineHeight: undefined, minHeight: 56, paddingHorizontal: 14, color: W.teks, backgroundColor: W.permukaan, borderWidth: 2, borderColor: W.garisInput, borderRadius: R.s },
   atas: { paddingHorizontal: J[4], paddingTop: J[2] },
-  cari: { height: 52, flexDirection: 'row', alignItems: 'center', gap: J[2], paddingLeft: 14, borderRadius: R.s, borderWidth: 2, borderColor: W.garisInput, backgroundColor: W.permukaan },
+  cari: { height: 52, flexDirection: 'row', alignItems: 'center', gap: J[2], paddingLeft: 14, borderRadius: R.m, borderWidth: 1, borderColor: W.garisInput, backgroundColor: W.permukaan },
   cariIsi: { ...huruf('isi', 600), lineHeight: undefined, flex: 1, minWidth: 0, alignSelf: 'stretch', paddingVertical: 0, paddingRight: J[2], color: W.teks },
   cariHapus: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   kotakSalah: { borderColor: W.bahaya },
@@ -207,7 +245,7 @@ export const s = StyleSheet.create({
   batas: { borderTopWidth: 1, borderTopColor: W.garis }, coret: { textDecorationLine: 'line-through', color: W.teksKedua },
   pasangan: { flexDirection: 'row', alignItems: 'center', gap: J[3] },
   kartu: { backgroundColor: W.permukaan, borderRadius: R.m, padding: J[4], gap: J[2] },
-  gambar: { height: 96, borderRadius: R.s, backgroundColor: W.latar, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  gambar: { borderRadius: R.s, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   gambarKecil: { width: 56, height: 56, borderRadius: R.s, backgroundColor: W.latar, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   pudar: { opacity: 0.45 }, foto: { width: '100%', height: '100%' },
 });

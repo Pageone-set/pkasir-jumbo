@@ -14,4 +14,4 @@ Kasir Android gratis dan offline untuk penjual es teh jumbo. Dibuat oleh PageDev
 | `src/lib/cadangan.ts`, `drive.ts`, `google.ts`, `otomatis.ts` | Backup, Google Drive, dan pemulihan |
 | `src/ui.tsx`, `src/tokens.json` | Komponen dan token design system |
 
-Belum ada: printer Bluetooth.
+Printer nota: Bluetooth 58 mm (ESC/POS), lewat modul Android di `modules/printer`.

@@ -22,8 +22,11 @@ export interface Toko {
   driveTerakhir: string; // waktu unggahan terakhir yang berhasil
   driveTunda: string; // '1' bila ada backup yang belum terkirim
   perangkat: string; // pembeda bila satu akun dipakai di beberapa HP
+  printer: string; // alamat Bluetooth
+  printerNama: string;
+  cetakOtomatis: string; // '1' bila nota dicetak setiap selesai bayar
 }
-export const TOKO_AWAL: Toko = { nama: '', alamat: '', pesan: 'Terima kasih!', logo: '', qris: '', shift: '', backup: '', drive: '', driveTerakhir: '', driveTunda: '', perangkat: '' };
+export const TOKO_AWAL: Toko = { nama: '', alamat: '', pesan: 'Terima kasih!', logo: '', qris: '', shift: '', backup: '', drive: '', driveTerakhir: '', driveTunda: '', perangkat: '', printer: '', printerNama: '', cetakOtomatis: '' };
 
 export interface Shift {
   id: number; nama: string; mulai: number; selesai: number | null; modal: number; selisih: number | null;

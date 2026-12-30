@@ -4,6 +4,9 @@ import { StyleSheet, View } from 'react-native';
 import { bagikan } from '../../lib/bagikan';
 import { bagikanPdf, cetak } from '../../lib/berkas';
 import { catatPengeluaran, daftarPengeluaran, daftarShift, perHari, ringkas, type Db } from '../../lib/data';
+import { keEscpos } from '../../lib/escpos';
+import { pesanPrinter } from '../../lib/galat-printer';
+import { kirimKePrinter } from '../../lib/printer';
 import { dataUri } from '../../lib/foto';
 import { angka, awalRentang, jam, kunciHari, rp, tanggal, teksSelisih } from '../../lib/hitung';
 import { useBaca, useKasir } from '../../lib/keadaan';
@@ -36,7 +39,7 @@ function Pengeluaran({ buka, tutup }: { buka: boolean; tutup: () => void }) {
 export default function Laporan() {
   const { db, toko } = useKasir();
   const pakaiShift = toko.shift === '1';
-  const [kirim, aturKirim] = useState(false), [gagal, aturGagal] = useState(false);
+  const [kirim, aturKirim] = useState(false), [gagal, aturGagal] = useState(false), [gagalPrinter, aturGagalPrinter] = useState('');
   const [hari, aturHari] = useState<number>(1), [keluar, aturKeluar] = useState(false);
   const isi = useBaca(useCallback(async (d: Db) => ({ r: await ringkas(d, hari, Date.now()), shift: await daftarShift(d, awalRentang(hari, Date.now())) }), [hari]));
   const pil = <View style={s.dua}>{RENTANG.map(([n, t]) => <Pil key={n} teks={t} pilih={n === hari} onPress={() => aturHari(n)} />)}</View>;
@@ -54,6 +57,10 @@ export default function Laporan() {
   const jalankan = async (tugas: (h: string) => Promise<void>) => {
     aturKirim(false); aturGagal(false);
     try { await tugas(await html()); } catch { aturGagal(true); }
+  };
+  const cetakNota = async () => {
+    aturKirim(false); aturGagal(false); aturGagalPrinter('');
+    try { await kirimKePrinter(toko.printer, keEscpos(teksLaporan(toko, r, hari, Date.now(), shift), toko.nama)); } catch (e) { aturGagalPrinter(pesanPrinter(e)); }
   };
   if (!r.ada) return (
     <Layar tab judul="Laporan">{pil}
@@ -74,6 +81,7 @@ export default function Laporan() {
       {tutup}
       <Tombol jenis="garis" Ikon={Share2} teks="Bagikan laporan" onPress={() => aturKirim(true)} />
       {gagal && <Pesan>PDF belum dibuat. Coba lagi.</Pesan>}
+      {gagalPrinter ? <Pesan>{gagalPrinter}</Pesan> : null}
       <Daftar>{catat}
         <Baris kiri={<ReceiptText color={W.teksKedua} />} judul="Semua catatan" kanan={<ChevronRight color={W.teksKedua} />} onPress={() => router.push({ pathname: '/riwayat', params: { hari } })} />
       </Daftar>
@@ -89,6 +97,7 @@ export default function Laporan() {
       {lembar}
       <Lembar buka={kirim} tutup={() => aturKirim(false)} judul="Bagikan laporan">
         <Tombol Ikon={FileText} teks="PDF" onPress={() => jalankan((h) => bagikanPdf(h, `Laporan-${kunciHari(Date.now())}${hari > 1 ? `-${hari}hari` : ''}.pdf`))} />
+        {toko.printer ? <Tombol jenis="garis" Ikon={Printer} teks="Cetak ke printer nota" onPress={cetakNota} /> : null}
         <Tombol jenis="garis" Ikon={Share2} teks="Teks WhatsApp" onPress={() => { aturKirim(false); void bagikan(teksLaporan(toko, r, hari, Date.now(), shift)); }} />
         <Tombol jenis="garis" Ikon={Printer} teks="Cetak ke printer kertas A4" onPress={() => jalankan(cetak)} />
       </Lembar>

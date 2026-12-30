@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { catatPenjualan } from '../lib/data';
 import { uriFoto } from '../lib/foto';
 import { angka, isiKeranjang, pecahan, rp, totalItem, type Cara } from '../lib/hitung';
@@ -12,7 +12,7 @@ export default function Bayar() {
   const { db, toko, produk, keranjang, aturKeranjang, segarkan } = useKasir();
   // Dibekukan saat layar dibuka, supaya total tidak berkedip jadi nol setelah keranjang dikosongkan.
   const [item] = useState(() => isiKeranjang(produk, keranjang));
-  const total = totalItem(item);
+  const total = totalItem(item), tinggi = useWindowDimensions().height;
   const [lain, aturLain] = useState<string | null>(null);
   const [salah, aturSalah] = useState('');
   const [qris, aturQris] = useState(false);
@@ -26,7 +26,7 @@ export default function Bayar() {
       const id = await catatPenjualan(db, produk, keranjang, cara, uang, Date.now());
       aturLain(null); aturQris(false); aturKeranjang({});
       await segarkan();
-      router.replace({ pathname: '/selesai/[id]', params: { id } });
+      router.replace({ pathname: '/selesai/[id]', params: { id, cetak: toko.cetakOtomatis } });
     } catch {
       sibuk.current = false;
       aturLain(null); aturQris(false); aturGagal(true);
@@ -52,7 +52,7 @@ export default function Bayar() {
         <Tombol teks="Hitung kembalian" onPress={hitungLain} />
       </Lembar>
       <Lembar buka={qris} tutup={() => aturQris(false)} judul={rp(total)}>
-        {toko.qris ? <Image source={{ uri: uriFoto(toko.qris) }} style={g.qris} resizeMode="contain" accessibilityLabel="QRIS toko" /> : <Ket>Gambar QRIS belum ada. Tambahkan di menu Toko.</Ket>}
+        {toko.qris ? <Image source={{ uri: uriFoto(toko.qris) }} style={[g.qris, { height: Math.min(340, tinggi * 0.55) }]} resizeMode="contain" accessibilityLabel="QRIS toko" /> : <Ket>Gambar QRIS belum ada. Tambahkan di menu Toko.</Ket>}
         <Ket>Cek dulu uangnya sudah masuk di aplikasi bank atau dompet digital.</Ket>
         <Tombol teks="Uang sudah masuk" onPress={() => catat('qris', total)} />
         <Tombol jenis="garis" teks="Kembali" onPress={() => aturQris(false)} />
@@ -62,5 +62,5 @@ export default function Bayar() {
 }
 const g = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: J[2] }, sel: { flexGrow: 1, flexBasis: '45%' },
-  qris: { width: '100%', height: 340, borderRadius: R.s, backgroundColor: '#FFFFFF' },
+  qris: { width: '100%', borderRadius: R.s, backgroundColor: '#FFFFFF' },
 });

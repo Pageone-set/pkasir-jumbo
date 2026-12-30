@@ -29,6 +29,7 @@ function Navigasi() {
         <Stack.Screen name="ubah" />
         <Stack.Screen name="profil" />
         <Stack.Screen name="qris" />
+        <Stack.Screen name="printer" />
       </Stack.Protected>
       <Stack.Screen name="backup" />
     </Stack>
