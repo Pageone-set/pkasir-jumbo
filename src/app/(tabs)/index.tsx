@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ringkas, shiftBuka, simpanCup, simpanModalAwal, type Db } from '../../lib/data';
 import { adaAngka, angka, cariProduk, isiKeranjang, jam, jumlahGelas, ribu, rp, totalItem, type Item, type Produk } from '../../lib/hitung';
 import { useBaca, useKasir } from '../../lib/keadaan';
 import { lebarKartu } from '../../lib/tata';
 import { BelumBukaShift } from '../../buka-shift';
+import { Denyut, Tekan } from '../../gerak';
 import { uriFoto } from '../../lib/foto';
 import { Minus, Plus } from '../../ikon';
 import { Cari, GambarProduk, Isian, J, Ket, Layar, Lembar, Pil, R, s, T, Tautan, Tombol, useSamping, W } from '../../ui';
@@ -16,16 +17,16 @@ function Kartu({ p, n, lebar, tinggi, tanpaKurang }: { p: Produk; n: number; leb
   const habis = Boolean(p.habis);
   return (
     <View style={{ width: lebar }}>
-      <Pressable onPress={() => ubahJumlah(p.id, 1)} disabled={habis} accessibilityRole="button" accessibilityState={{ disabled: habis }}
+      <Tekan onPress={() => ubahJumlah(p.id, 1)} disabled={habis} accessibilityRole="button" accessibilityState={{ disabled: habis }}
         accessibilityLabel={`${p.nama}, ${habis ? 'habis' : rp(p.harga)}${n ? `, ${n} dipilih` : ''}`}
-        style={({ pressed }) => [g.kartu, n > 0 && g.pilih, pressed && s.tekan]}>
-        <GambarProduk p={p} tinggi={tinggi} />
-        <View style={g.nama}><T numberOfLines={2} warna={habis ? W.teksKedua : W.teks}>{p.nama}</T><T tebal={800} warna={habis ? W.teksKedua : W.teks}>{habis ? 'Habis' : rp(p.harga)}</T></View>
-      </Pressable>
+        style={[g.kartu, n > 0 && g.pilih]}>
+        <Denyut nilai={n} naikSaja dari={1.08}><GambarProduk p={p} tinggi={tinggi} /></Denyut>
+        <View style={[g.nama, tinggi < 100 && { paddingHorizontal: J[1] }]}><T numberOfLines={2} warna={habis ? W.teksKedua : W.teks}>{p.nama}</T><T tebal={800} warna={habis ? W.teksKedua : W.teks}>{habis ? 'Habis' : rp(p.harga)}</T></View>
+      </Tekan>
       {n > 0 && (
         <>
-          <View style={g.jumlah} pointerEvents="none"><T gaya="subjudul" tebal={800} warna={W.teksPadaAksi}>{n}</T></View>
-          {tanpaKurang ? null : <Pressable onPress={() => ubahJumlah(p.id, -1)} accessibilityRole="button" accessibilityLabel={`Kurangi ${p.nama}`} style={g.kurang}><View style={g.bulat}><Minus color={W.aksi} size={22} /></View></Pressable>}
+          <View style={g.tempatJumlah} pointerEvents="none"><Denyut nilai={n} muncul dari={1.3} style={g.jumlah}><T gaya="subjudul" tebal={800} warna={W.teksPadaAksi}>{n}</T></Denyut></View>
+          {tanpaKurang ? null : <Tekan kecil={0.85} onPress={() => ubahJumlah(p.id, -1)} accessibilityRole="button" accessibilityLabel={`Kurangi ${p.nama}`} style={g.kurang}><View style={g.bulat}><Minus color={W.aksi} size={22} /></View></Tekan>}
         </>
       )}
     </View>
@@ -37,7 +38,7 @@ function Pesanan({ item, ringkas: singkat }: { item: Item[]; ringkas: boolean })
   const { produk, ubahJumlah } = useKasir();
   return (
     <>
-      <T gaya="subjudul" tebal={800} accessibilityRole="header">Pesanan</T>
+      <Ket accessibilityRole="header">Pesanan</Ket>
       {item.length ? item.map((i) => {
         const p = produk.find((x) => x.id === i.produkId);
         return (
@@ -47,9 +48,9 @@ function Pesanan({ item, ringkas: singkat }: { item: Item[]; ringkas: boolean })
               <T numberOfLines={2}>{i.nama}</T>
               <View style={g.baris}>
                 <T tebal={800} style={s.penuh}>{rp(i.jumlah * i.harga)}</T>
-                <Pressable onPress={() => ubahJumlah(i.produkId, -1)} accessibilityRole="button" accessibilityLabel={`Kurangi ${i.nama}`} style={g.langkah}><View style={g.kotak}><Minus color={W.teks} size={18} /></View></Pressable>
-                <T tebal={800} tengah style={g.angka}>{i.jumlah}</T>
-                <Pressable onPress={() => ubahJumlah(i.produkId, 1)} accessibilityRole="button" accessibilityLabel={`Tambah ${i.nama}`} style={g.langkah}><View style={[g.kotak, g.tambah]}><Plus color={W.teksPadaSorot} size={18} /></View></Pressable>
+                <Tekan kecil={0.85} onPress={() => ubahJumlah(i.produkId, -1)} accessibilityRole="button" accessibilityLabel={`Kurangi ${i.nama}`} style={g.langkah}><View style={g.kotak}><Minus color={W.teks} size={18} /></View></Tekan>
+                <Denyut nilai={i.jumlah} dari={1.3}><T tebal={800} tengah style={g.angka}>{i.jumlah}</T></Denyut>
+                <Tekan kecil={0.85} onPress={() => ubahJumlah(i.produkId, 1)} accessibilityRole="button" accessibilityLabel={`Tambah ${i.nama}`} style={g.langkah}><View style={[g.kotak, g.tambah]}><Plus color={W.teksPadaSorot} size={18} /></View></Tekan>
               </View>
             </View>
           </View>
@@ -83,13 +84,16 @@ export default function Jualan() {
   if (!isi) return <Layar tab judul={toko.nama}>{null}</Layar>;
   if (pakaiShift && !isi.shift) return <Layar tab judul={toko.nama}><BelumBukaShift /></Layar>;
   const ketShift = pakaiShift && isi.shift ? <Ket style={samping ? undefined : { marginTop: J[2] }}>Shift {isi.shift.nama}, buka sejak {jam(isi.shift.mulai)}</Ket> : null;
+  const logo = toko.logo ? <Image source={{ uri: uriFoto(toko.logo) }} style={g.logo} /> : null;
+  // Tombol cup berbagi baris dengan pencarian, supaya nama toko mendapat satu baris penuh.
+  const pil = <Pil teks={sisa === null ? (pakaiShift ? 'Isi jumlah cup' : 'Isi modal & cup') : `Sisa ${ribu(sisa)} cup`} tipis={sisa !== null && sisa <= 10} onPress={() => { aturModal(r?.modalAwal ? ribu(r.modalAwal) : ''); aturCup(r?.cup == null ? '' : ribu(r.cup)); }} />;
+  const ada = produk.length > 0;
   return (
-    <Layar tab lebar judul={toko.nama} depan={toko.logo ? <Image source={{ uri: uriFoto(toko.logo) }} style={g.logo} /> : null}
-      panel={produk.length > 0 && <>{ketShift}<Pesanan item={item} ringkas={pendek} /></>}
-      kanan={<Pil teks={sisa === null ? (pakaiShift ? 'Isi jumlah cup' : 'Isi modal & cup') : `Sisa ${ribu(sisa)} cup`} tipis={sisa !== null && sisa <= 10} onPress={() => { aturModal(r?.modalAwal ? ribu(r.modalAwal) : ''); aturCup(r?.cup == null ? '' : ribu(r.cup)); }} />}
-      atas={produk.length > 0 && <><Cari label="Cari menu" nilai={kata} ubah={aturKata} />{samping ? null : ketShift}</>}
-      bawah={produk.length > 0 && (samping ? <>
-        <View style={g.total}><Ket style={s.penuh}>Total</Ket><T gaya="judul">{rp(totalItem(item))}</T></View>
+    <Layar tab lebar judul={samping && ada ? undefined : toko.nama} depan={logo}
+      panel={ada && <><View style={g.toko}>{logo}<T gaya="subjudul" tebal={800} numberOfLines={2} accessibilityRole="header" style={s.penuh}>{toko.nama}</T></View>{ketShift}<Pesanan item={item} ringkas={pendek} /></>}
+      atas={ada && <><View style={g.alat}><View style={s.penuh}><Cari label="Cari menu" nilai={kata} ubah={aturKata} /></View>{pil}</View>{samping ? null : ketShift}</>}
+      bawah={ada && (samping ? <>
+        <View style={g.total}><Ket style={s.penuh}>Total</Ket><Denyut nilai={totalItem(item)} dari={1.1}><T gaya="judul">{rp(totalItem(item))}</T></Denyut></View>
         <Tombol besar jenis="sorot" mati={!n} teks="Bayar" onPress={bayar} />
       </> : <Tombol besar jenis="sorot" mati={!n} teks={n ? `Bayar ${n}` : 'Ketuk minuman yang dibeli'} teksKanan={n ? rp(totalItem(item)) : undefined} onPress={bayar} />)}>
       {tampil.length ? <View style={g.rak}>{tampil.map((p) => <Kartu key={p.id} p={p} n={p.habis ? 0 : keranjang[p.id] ?? 0} lebar={lebar} tinggi={tinggi} tanpaKurang={samping} />)}</View> : produk.length ? (
@@ -107,11 +111,13 @@ export default function Jualan() {
 }
 
 const g = StyleSheet.create({
-  rak: { flexDirection: 'row', flexWrap: 'wrap', gap: J[3] }, logo: { width: 40, height: 40, borderRadius: 20 },
+  rak: { flexDirection: 'row', flexWrap: 'wrap', gap: J[3] }, logo: { width: 40, height: 40, borderRadius: 20 }, alat: { flexDirection: 'row', gap: J[2] },
+  toko: { flexDirection: 'row', alignItems: 'center', gap: J[3], paddingBottom: J[1] },
   kartu: { flexGrow: 1, padding: J[2], paddingBottom: J[3], gap: J[2], borderRadius: R.l, borderWidth: 2, borderColor: W.permukaan, backgroundColor: W.permukaan },
   pilih: { borderColor: W.aksi, backgroundColor: W.terpilih },
-  nama: { flexGrow: 1, justifyContent: 'space-between', paddingHorizontal: J[1] },
-  jumlah: { position: 'absolute', right: J[2], top: J[2], minWidth: 40, height: 40, paddingHorizontal: J[2], borderRadius: 20, backgroundColor: W.aksi, alignItems: 'center', justifyContent: 'center' },
+  nama: { flexGrow: 1, justifyContent: 'space-between', paddingHorizontal: J[2] },
+  tempatJumlah: { position: 'absolute', right: J[2], top: J[2] },
+  jumlah: { minWidth: 40, height: 40, paddingHorizontal: J[2], borderRadius: 20, backgroundColor: W.aksi, alignItems: 'center', justifyContent: 'center' },
   kurang: { position: 'absolute', left: J[1], top: J[1], width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   bulat: { width: 40, height: 40, borderRadius: 20, backgroundColor: W.latar, alignItems: 'center', justifyContent: 'center' },
   pesan: { flexDirection: 'row', gap: J[2], paddingTop: J[3], borderTopWidth: 1, borderTopColor: W.garis }, baris: { flexDirection: 'row', alignItems: 'center', marginRight: -J[1] },

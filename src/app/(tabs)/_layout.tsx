@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChartColumn, CupSoda, Package, Store } from '../../ikon';
+import { Denyut } from '../../gerak';
 import { BILAH } from '../../lib/tata';
 import { huruf, useSamping, W } from '../../ui';
 
@@ -15,7 +16,7 @@ export default function TataTab() {
       tabBarStyle: samping ? { width: BILAH + tepi.left, minWidth: 0, backgroundColor: W.latar, borderRightColor: W.garis, elevation: 0 }
         : { height: 64 + tepi.bottom, paddingTop: 4, backgroundColor: W.latar, borderTopColor: W.garis, elevation: 0 },
     }}>
-      {TAB.map(([name, title, Ikon]) => <Tabs.Screen key={name} name={name} options={{ title, tabBarIcon: ({ color }) => <Ikon color={color} size={24} /> }} />)}
+      {TAB.map(([name, title, Ikon]) => <Tabs.Screen key={name} name={name} options={{ title, tabBarIcon: ({ color, focused }) => <Denyut nilai={Number(focused)} naikSaja dari={1.25}><Ikon color={color} size={24} /></Denyut> }} />)}
     </Tabs>
   );
 }

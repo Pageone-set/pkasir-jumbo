@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { Denyut, Naik, Tekan } from './gerak';
 import { uriFoto } from './lib/foto';
 import { adaAngka, angka, ribu, type Produk } from './lib/hitung';
 import { ISI_MAKS, lebarPanel, modeSamping } from './lib/tata';
@@ -56,12 +57,12 @@ export function Layar({ judul, kembali, depan, kanan, atas, bawah, panel, tab, h
               </Pressable>
             )}
             {depan}
-            <T gaya="judul" numberOfLines={1} accessibilityRole="header" style={s.penuh}>{judul}</T>
+            <T gaya="judul" numberOfLines={2} accessibilityRole="header" style={s.penuh}>{judul}</T>
             {samping && atas ? <View style={s.penuh}>{atas}</View> : null}
             {kanan}
           </View>
         )}
-        {!samping && atas ? <View style={s.atas}>{atas}</View> : null}
+        {(!samping || judul === undefined) && atas ? <View style={s.atas}>{atas}</View> : null}
         <ScrollView style={s.penuh} contentContainerStyle={[s.isi, !lebar && s.isiMaks, samping && !tab && { paddingBottom: J[6] + tepi.bottom }]} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       </View>
       {adaPanel ? (
@@ -81,12 +82,12 @@ export function Lembar({ buka, tutup, judul, children }: { buka: boolean; tutup:
     <Modal visible={buka} transparent animationType="fade" onRequestClose={tutup} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView behavior="padding" style={s.penuh}>
         <Pressable style={s.tirai} onPress={tutup} accessibilityLabel="Tutup" />
-        <View style={s.lembar}>
+        <Naik style={s.lembar}>
           <ScrollView contentContainerStyle={[s.lembarIsi, { paddingBottom: J[5] + tepi.bottom }]} keyboardShouldPersistTaps="handled">
             <T gaya="judul" accessibilityRole="header">{judul}</T>
             {children}
           </ScrollView>
-        </View>
+        </Naik>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -107,13 +108,13 @@ export function Tombol({ teks, teksKanan, Ikon, jenis = 'utama', besar, mati, on
   const j = JENIS[jenis];
   const warna = mati ? W.teksKedua : j.teks;
   return (
-    <Pressable
+    <Tekan kecil={0.97}
       onPress={onPress} disabled={mati} accessibilityRole="button" accessibilityState={{ disabled: Boolean(mati) }}
-      style={({ pressed }) => [s.tombol, { minHeight: besar ? 64 : 56, backgroundColor: pressed ? j.tekan : j.latar, borderColor: j.garis }, teksKanan !== undefined && s.pisah, mati && s.mati, pressed && s.tekan, style]}>
+      style={(pressed) => [s.tombol, { minHeight: besar ? 64 : 56, backgroundColor: pressed ? j.tekan : j.latar, borderColor: j.garis }, teksKanan !== undefined && s.pisah, mati && s.mati, style]}>
       {Ikon && <Ikon color={warna} size={22} />}
       <T gaya="subjudul" warna={warna} style={s.susut} tengah>{teks}</T>
-      {teksKanan !== undefined && <T gaya="subjudul" tebal={800} warna={warna}>{teksKanan}</T>}
-    </Pressable>
+      {teksKanan !== undefined && <Denyut nilai={angka(teksKanan)} dari={1.12}><T gaya="subjudul" tebal={800} warna={warna}>{teksKanan}</T></Denyut>}
+    </Tekan>
   );
 }
 export const Tautan = ({ teks, warna = W.aksi, onPress }: { teks: string; warna?: string; onPress: () => void }) => (
@@ -123,10 +124,10 @@ export const Tautan = ({ teks, warna = W.aksi, onPress }: { teks: string; warna?
 );
 export const KebijakanPrivasi = () => <Tautan teks="Kebijakan privasi" onPress={() => { void Linking.openURL('https://pageone-set.github.io/pageice/privasi/'); }} />;
 export const Pil = ({ teks, pilih, tipis, onPress }: { teks: string; pilih?: boolean; tipis?: boolean; onPress: () => void }) => (
-  <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: Boolean(pilih) }}
+  <Tekan onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: Boolean(pilih) }}
     style={[s.pil, pilih && s.pilPilih, tipis && s.pilTipis]}>
     <T gaya="kecil" tebal={700} warna={pilih ? W.permukaan : tipis ? W.bahaya : W.teks}>{teks}</T>
-  </Pressable>
+  </Tekan>
 );
 
 /* ---------- Isian ---------- */
@@ -212,7 +213,7 @@ export const GambarProduk = ({ p, kecil, tinggi = 96 }: { p: Produk; kecil?: boo
 export const s = StyleSheet.create({
   penuh: { flex: 1 }, susut: { flexShrink: 1 }, teksTengah: { textAlign: 'center' }, dua: { flexDirection: 'row', gap: J[2] },
   kosong: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: J[2], paddingHorizontal: J[5], paddingVertical: J[8] },
-  kepala: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: J[2], paddingHorizontal: J[4], paddingTop: J[2] },
+  kepala: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: J[3], paddingHorizontal: J[4], paddingTop: J[3], paddingBottom: J[1] },
   kembali: { width: 48, height: 48, marginLeft: -J[3], alignItems: 'center', justifyContent: 'center' },
   isi: { flexGrow: 1, gap: J[3], paddingHorizontal: J[4], paddingTop: J[3], paddingBottom: J[6] },
   isiMaks: { width: '100%', maxWidth: ISI_MAKS, alignSelf: 'center' }, baring: { flexDirection: 'row' },
@@ -227,10 +228,10 @@ export const s = StyleSheet.create({
   lembar: { flexShrink: 1, backgroundColor: 'rgba(7, 39, 28, 0.6)' },
   lembarIsi: { width: '100%', maxWidth: 560, alignSelf: 'center', gap: J[3], padding: J[4], paddingTop: J[5], backgroundColor: W.latar, borderTopLeftRadius: R.l, borderTopRightRadius: R.l },
   tombol: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: J[4], paddingVertical: 6, borderRadius: R.m, borderWidth: 2 },
-  pisah: { justifyContent: 'space-between' }, tekan: { transform: [{ scale: 0.98 }] },
+  pisah: { justifyContent: 'space-between' },
   mati: { backgroundColor: W.permukaanTekan, borderColor: W.permukaanTekan },
   tautan: { minHeight: 48, minWidth: 48, justifyContent: 'center', paddingHorizontal: J[2] }, garisBawah: { textDecorationLine: 'underline' },
-  pil: { minHeight: 48, justifyContent: 'center', paddingHorizontal: J[4], borderRadius: 99, backgroundColor: W.permukaan, borderWidth: 1, borderColor: W.garis },
+  pil: { minHeight: 52, justifyContent: 'center', paddingHorizontal: J[4], borderRadius: 99, backgroundColor: W.permukaan, borderWidth: 1, borderColor: W.garis },
   pilPilih: { backgroundColor: W.teks, borderColor: W.teks }, pilTipis: { backgroundColor: W.bahayaLatar, borderColor: W.bahayaLatar },
   isian: { gap: 6 },
   kotak: { ...huruf('subjudul'), lineHeight: undefined, minHeight: 56, paddingHorizontal: 14, color: W.teks, backgroundColor: W.permukaan, borderWidth: 2, borderColor: W.garisInput, borderRadius: R.s },

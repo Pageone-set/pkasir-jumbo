@@ -14,6 +14,7 @@ import { teksNota } from '../../lib/nota';
 import { htmlNota, LEBAR_NOTA, tinggiNota } from '../../lib/pdf';
 import { kirimKePrinter } from '../../lib/printer';
 import { FileText, Printer, Share2 } from '../../ikon';
+import { Denyut } from '../../gerak';
 import { Layar, Lembar, Pesan, s, T, Tautan, Tombol, W } from '../../ui';
 
 export default function Selesai() {
@@ -55,7 +56,7 @@ export default function Selesai() {
       <StatusBar style="light" />
       <View style={s.kosong} accessibilityLiveRegion="polite">
         <T gaya="subjudul" warna={putih}>{j.cara === 'qris' ? 'Tercatat QRIS' : kembali ? 'Kembalian' : 'Uang pas'}</T>
-        <T gaya="raksasa" warna={putih} tengah adjustsFontSizeToFit numberOfLines={1}>{rp(kembali || j.total)}</T>
+        <Denyut nilai={j.id} muncul><T gaya="raksasa" warna={putih} tengah adjustsFontSizeToFit numberOfLines={1}>{rp(kembali || j.total)}</T></Denyut>
         {kembali > 0 && <T warna={putih}>dari {rp(j.uang)}</T>}
         {gagal ? <Pesan>{gagal}</Pesan> : null}
       </View>
